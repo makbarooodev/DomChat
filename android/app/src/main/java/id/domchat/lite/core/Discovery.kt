@@ -67,33 +67,60 @@ class Listener(
     fun peers(): List<DiscoveredDevice> = peers.values.toList()
 
     fun start() {
-        running = true
-        thread(isDaemon = true, name = "domchat-listener") {
-            val s = DatagramSocket(null).apply {
+    if (running) return
+    running = true
+
+    thread(isDaemon = true, name = "domchat-listener") {
+        val listenPort = port.takeIf {
+            it in 1..65535
+        } ?: Protocol.DISCOVERY_PORT
+
+        var s: DatagramSocket? = null
+
+        try {
+            s = DatagramSocket(null).apply {
                 reuseAddress = true
-                bind(InetSocketAddress(port))
+                bind(InetSocketAddress(listenPort))
                 soTimeout = 1000
             }
+
             sock = s
+
             val buf = ByteArray(8192)
             val pkt = DatagramPacket(buf, buf.size)
-            try {
-                while (running) {
-                    var changed = false
-                    try {
-                        pkt.length = buf.size
-                        s.receive(pkt)
-                        changed = handle(buf.copyOf(pkt.length), pkt.address.hostAddress ?: "")
-                    } catch (e: SocketTimeoutException) {
-                    } catch (e: IOException) {
-                        if (!running) break
-                    }
-                    changed = prune() || changed
-                    if (changed) onChange(peers())
+
+            while (running) {
+                var changed = false
+
+                try {
+                    pkt.length = buf.size
+                    s.receive(pkt)
+
+                    changed = handle(
+                        buf.copyOf(pkt.length),
+                        pkt.address.hostAddress ?: ""
+                    )
+                } catch (e: SocketTimeoutException) {
+                    // Lanjutkan pemeriksaan perangkat.
+                } catch (e: IOException) {
+                    if (!running) break
                 }
-            } finally { s.close() }
+
+                changed = prune() || changed
+
+                if (changed) {
+                    onChange(peers())
+                }
+            }
+        } catch (e: Exception) {
+            running = false
+            e.printStackTrace()
+        } finally {
+            s?.close()
+            sock = null
         }
     }
+}
 
     private fun handle(data: ByteArray, ip: String): Boolean {
         val msg = try { Protocol.decode(data) } catch (e: ProtocolException) { return false }

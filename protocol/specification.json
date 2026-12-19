@@ -1,0 +1,44 @@
+{
+  "name": "DomChat Lite Protocol",
+  "version": 1,
+  "constants": {
+    "discovery_udp_port": 45454,
+    "announce_interval_s": 2,
+    "peer_ttl_s": 8,
+    "ping_interval_s": 10,
+    "max_line_bytes": 65536,
+    "max_body_bytes": 4096,
+    "max_name_bytes": 64,
+    "max_id_bytes": 128
+  },
+  "framing": "TCP: satu objek JSON per baris, UTF-8, diakhiri \\n. UDP: satu objek JSON per datagram.",
+  "common_fields": {"v": "int, harus 1", "type": "string", "timestamp": "int (ms epoch), bukan float"},
+  "types": {
+    "announce": {"transport": "udp", "required": ["device_id", "device_name", "rooms[{room_id, room_name, tcp_port, members}]"]},
+    "join": {"dir": "client->host", "required": ["room_id", "sender_id", "sender_name"]},
+    "welcome": {"dir": "host->client", "required": ["room_id", "room_name", "host_id", "members[{sender_id, sender_name}]"]},
+    "member_joined": {"dir": "host->client", "required": ["room_id", "sender_id", "sender_name"]},
+    "member_left": {"dir": "host->client", "required": ["room_id", "sender_id"]},
+    "chat": {"dir": "both", "required": ["room_id", "sender_id", "sender_name", "message_id", "body"]},
+    "leave": {"dir": "client->host", "required": ["room_id", "sender_id"]},
+    "ping": {"dir": "client->host", "required": ["sender_id"]},
+    "pong": {"dir": "host->client", "required": ["sender_id"]},
+    "error": {"dir": "host->client", "required": ["code", "message"]}
+  },
+  "error_codes": ["bad_json", "bad_version", "bad_type", "missing_field", "bad_field", "too_large", "not_joined", "room_mismatch", "room_full", "id_conflict", "spoofed_sender", "unexpected_type"],
+  "vectors": {
+    "valid": [
+      "{\"v\":1,\"type\":\"chat\",\"timestamp\":1766100000000,\"room_id\":\"room1\",\"sender_id\":\"dev1\",\"sender_name\":\"Dom\",\"message_id\":\"m1\",\"body\":\"Halo 👋\"}",
+      "{\"v\":1,\"type\":\"join\",\"timestamp\":1766100000000,\"room_id\":\"room1\",\"sender_id\":\"dev2\",\"sender_name\":\"Android\"}",
+      "{\"v\":1,\"type\":\"announce\",\"timestamp\":1766100000000,\"device_id\":\"dev1\",\"device_name\":\"Laptop\",\"rooms\":[{\"room_id\":\"room1\",\"room_name\":\"Ruang\",\"tcp_port\":50000,\"members\":1}]}"
+    ],
+    "invalid": [
+      "{\"v\":1,\"type\":\"chat\",\"timestamp\":1,\"room_id\":\"r\",\"sender_id\":\"d\",\"sender_name\":\"n\",\"message_id\":\"m\"}",
+      "{\"v\":2,\"type\":\"ping\",\"timestamp\":1,\"sender_id\":\"d\"}",
+      "{\"v\":1,\"type\":\"chat\",\"timestamp\":1,\"room_id\":\"r\",\"sender_id\":\"d\",\"sender_name\":\"n\",\"message_id\":\"m\",\"body\":\"\"}",
+      "{\"v\":1,\"type\":\"ping\",\"timestamp\":1.5,\"sender_id\":\"d\"}",
+      "{\"v\":1,\"type\":\"nope\",\"timestamp\":1}",
+      "bukan json"
+    ]
+  }
+}

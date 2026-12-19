@@ -122,8 +122,14 @@ class HostServer:
                              name="domchat-peer").start()
 
     def _serve(self, peer):
-        peer.sock.settimeout(HOST_IDLE_TIMEOUT)
-        f = peer.sock.makefile("rb")
+    peer.sock.settimeout(None)
+    peer.sock.setsockopt(
+        socket.SOL_SOCKET,
+        socket.SO_KEEPALIVE,
+        1
+    )
+
+    f = peer.sock.makefile("rb")
         joined = False
         try:
             while self._running:
